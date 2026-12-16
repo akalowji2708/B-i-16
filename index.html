@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Vật Lý 3D: Giác Mút & Áp Suất Khí Quyển</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Custom scrollbar for control panel */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 3px;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Header & Quick Camera Controls -->
+    <div class="fixed top-3 left-3 z-10 flex flex-col gap-2 pointer-events-none max-w-[330px] sm:max-w-[350px]">
+        <div class="glass-panel rounded-2xl p-3 shadow-xl pointer-events-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 shrink-0 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 font-bold text-base">
+                        🧲
+                    </div>
+                    <div class="truncate">
+                        <h1 class="text-sm font-bold text-white leading-tight truncate">Mô Phỏng Giác Mút Treo Tường</h1>
+                        <p class="text-[11px] text-slate-400 truncate">Áp suất khí quyển (KHTN - Hình 16.10)</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Camera View Switchers -->
+            <div class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-slate-700/60">
+                <button id="btn-cam-3d" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-blue-600 text-white transition hover:bg-blue-500">
+                    🎥 Góc 3D
+                </button>
+                <button id="btn-cam-side" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700 transition hover:bg-slate-700">
+                    🔬 Cắt ngang
+                </button>
+                <button id="btn-slow-mo" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700 transition hover:bg-slate-700">
+                    🐢 Slow-Mo: TẮT
+                </button>
+                <button id="btn-toggle-vectors" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition hover:bg-emerald-600/40">
+                    ↗️ Vector: BẬT
+                </button>
+            </div>
+        </div>
+
+        <!-- Dynamic Notification Banner -->
+        <div id="status-banner" class="glass-panel rounded-xl p-2.5 shadow-lg border-l-4 border-blue-400 pointer-events-auto transition-all duration-300">
+            <div class="flex items-start gap-2">
+                <span id="status-icon" class="text-base leading-none mt-0.5">💡</span>
+                <div>
+                    <div id="status-title" class="text-[11px] font-bold uppercase tracking-wider text-blue-300">Sẵn sàng thí nghiệm</div>
+                    <p id="status-desc" class="text-[11px] text-slate-200 mt-0.5 leading-snug">
+                        <b>Kéo chuột trái</b> vào giác mút để di chuyển, <b>Nhấp đúp & giữ</b> để ấn mạnh, hoặc <b>Chuột phải</b> lên phễu để cạy mép!
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Legend for Force Vectors (Bottom Left) -->
+    <div id="vector-legend" class="fixed bottom-3 left-3 z-10 glass-panel rounded-xl p-2.5 shadow-lg hidden md:block max-w-[270px] pointer-events-auto">
+        <div class="text-[11px] font-semibold text-slate-300 mb-1">Chú giải Vector Lực:</div>
+        <div class="grid grid-cols-1 gap-0.5 text-[10px] text-slate-300">
+            <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-1 rounded-full bg-cyan-400 inline-block shrink-0"></span>
+                <span><b>F<sub>ngoài</sub></b>: Lực ép áp suất khí quyển</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-1 rounded-full bg-amber-400 inline-block shrink-0"></span>
+                <span><b>F<sub>trong</sub></b>: Áp lực khí trong phễu</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-1 rounded-full bg-rose-500 inline-block shrink-0"></span>
+                <span><b>P</b>: Trọng lực kéo xuống</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-1 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+                <span><b>F<sub>ms</sub></b>: Lực ma sát nghỉ giữ trên tường</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toggle Button when Sidebar is Collapsed -->
+    <button id="btn-open-panel" class="fixed top-3 right-3 z-20 hidden glass-panel px-3 py-2 rounded-xl text-xs font-semibold text-white shadow-xl border border-blue-400/40 hover:bg-slate-800/90 flex items-center gap-1.5 transition">
+        <span>🎛️</span>
+        <span>Mở bảng điều khiển</span>
+    </button>
+
+    <!-- Right / Bottom Control & Telemetry Panel (Fixed 340px width on desktop) -->
+    <div id="control-sidebar" class="fixed bottom-0 left-0 right-0 md:top-3 md:bottom-3 md:left-auto md:right-3 md:w-[340px] z-10 flex flex-col justify-end md:justify-start pointer-events-none transition-transform duration-300">
+        <div class="glass-panel rounded-t-2xl md:rounded-2xl p-3 shadow-2xl pointer-events-auto max-h-[46vh] md:max-h-full overflow-y-auto flex flex-col gap-2.5">
+            
+            <!-- Panel Header with Collapse Button -->
+            <div class="flex items-center justify-between pb-1.5 border-b border-slate-700/60">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Bảng Điều Khiển & Thông Số</span>
+                </div>
+                <button id="btn-collapse-panel" class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-[11px] font-medium text-slate-200 transition flex items-center gap-1" title="Thu gọn để xem toàn cảnh 3D">
+                    <span>Thu gọn</span>
+                    <span>✕</span>
+                </button>
+            </div>
+
+            <!-- Real-time Physics Telemetry -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Thông số Vật lý Thực tế</span>
+                    <span id="state-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-700 text-slate-200">
+                        Đang cầm trên tay
+                    </span>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-1.5">
+                    <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2">
+                        <div class="text-[10px] text-slate-400">Áp suất ngoài (P<sub>ngoài</sub>)</div>
+                        <div class="text-xs font-bold text-cyan-400 mt-0.5">101.3 kPa</div>
+                        <div class="text-[9px] text-slate-500">Khí quyển chuẩn (1 atm)</div>
+                    </div>
+                    <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2">
+                        <div class="text-[10px] text-slate-400">Áp suất trong (P<sub>trong</sub>)</div>
+                        <div id="val-p-in" class="text-xs font-bold text-amber-400 mt-0.5">101.3 kPa</div>
+                        <div id="val-air-pct" class="text-[9px] text-slate-500">Lượng khí: 100%</div>
+                    </div>
+                    <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2">
+                        <div class="text-[10px] text-slate-400">Chênh lệch (ΔP)</div>
+                        <div id="val-delta-p" class="text-xs font-bold text-white mt-0.5">0.0 kPa</div>
+                        <div id="val-f-net" class="text-[9px] text-slate-400">Lực ép ròng: 0 N</div>
+                    </div>
+                    <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2">
+                        <div class="text-[10px] text-slate-400">Ma sát tối đa / Trọng lực</div>
+                        <div class="text-xs font-bold text-emerald-400 mt-0.5">
+                            <span id="val-f-fric">0.0</span>N / <span id="val-weight" class="text-rose-400">0.5</span>N
+                        </div>
+                        <div id="val-grip-status" class="text-[9px] text-slate-400">Chưa có lực bám</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Controls -->
+            <div class="flex flex-col gap-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Thao tác Tương tác</span>
+                
+                <!-- Action 1: Place lightly -->
+                <button id="btn-place-light" class="btn-press w-full py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-left flex items-center justify-between transition">
+                    <div>
+                        <div class="text-xs font-bold text-white">1. Đặt hờ lên tường (Không ấn)</div>
+                        <div class="text-[10px] text-slate-400">Áp suất trong = ngoài → Không dính, sẽ rơi!</div>
+                    </div>
+                    <span class="text-sm ml-1">🪶</span>
+                </button>
+
+                <!-- Action 2: Press & Hold -->
+                <button id="btn-press-hold" class="btn-press w-full py-2 px-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border border-blue-400/40 text-left flex items-center justify-between shadow-lg shadow-blue-900/30 transition">
+                    <div>
+                        <div class="text-xs font-bold text-white">2. Nhấn GIỮ để ấn mạnh vào tường</div>
+                        <div class="text-[10px] text-blue-100">Đẩy khí ra ngoài, thả tay ra sẽ bám chặt</div>
+                    </div>
+                    <span class="text-sm ml-1">👇</span>
+                </button>
+
+                <!-- Compression Progress Bar -->
+                <div class="bg-slate-900/80 rounded-lg p-2 border border-slate-800">
+                    <div class="flex justify-between text-[10px] mb-1">
+                        <span class="text-slate-400">Độ ép dẹp phễu cao su:</span>
+                        <span id="val-compression" class="font-semibold text-blue-400">0%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="bar-compression" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-75" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Action 3 & 4 Row -->
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="btn-hang-weight" class="btn-press py-1.5 px-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-200 text-[11px] font-semibold flex flex-col items-center justify-center transition">
+                        <span>🏋️ Treo vật nặng</span>
+                        <span id="label-weight-btn" class="text-[9px] text-amber-300/80">(Đang không treo)</span>
+                    </button>
+
+                    <button id="btn-peel" class="btn-press py-1.5 px-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-[11px] font-semibold flex flex-col items-center justify-center transition">
+                        <span>💨 Cạy mép phễu</span>
+                        <span class="text-[9px] text-rose-300/80">(Cho khí tràn vào)</span>
+                    </button>
+                </div>
+
+                <!-- Reset Button -->
+                <button id="btn-reset" class="btn-press w-full py-1.5 px-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-medium transition">
+                    🔄 Đặt lại vị trí ban đầu
+                </button>
+            </div>
+
+            <!-- Textbook Physics Explanation -->
+            <div class="bg-blue-950/40 border border-blue-800/40 rounded-xl p-2.5 text-[10px] text-slate-300 leading-relaxed">
+                <div class="font-bold text-blue-300 mb-0.5">📘 Hướng dẫn & Nguyên lý:</div>
+                <ul class="list-disc pl-3.5 space-y-0.5">
+                    <li><b>Kéo chuột trái trên giác mút:</b> Di chuyển và đặt hờ lên tường (<b>P<sub>trong</sub> = P<sub>ngoài</sub></b> → Không dính, sẽ rơi).</li>
+                    <li><b>Nhấp đúp chuột trái & giữ:</b> Ấn mạnh ép dẹp phễu đẩy khí ra ngoài. Khi thả tay, <b>P<sub>trong</sub> &lt; P<sub>ngoài</sub></b> ép chặt phễu vào tường!</li>
+                    <li><b>Chuột phải tại bất kỳ điểm nào trên phễu:</b> Bàn tay sẽ đưa tới đúng vị trí đó để bẻ mở mép phễu cho không khí tràn vào.</li>
+                </ul>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. KHỞI TẠO CẢNH 3D (THREE.JS SETUP)
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.025);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(6.5, 2.0, 7.8);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 3;
+        controls.maxDistance = 18;
+
+        // Căn chỉnh tâm nhìn (view offset) để giác mút luôn nằm giữa vùng không gian trống bên trái sidebar
+        let isSidebarCollapsed = false;
+        function updateCameraFraming() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.clearViewOffset();
+
+            // Dịch target của OrbitControls thay vì dùng setViewOffset để Raycaster bấm chuột luôn chuẩn xác 100%
+            if (!isSidebarCollapsed && w >= 768) {
+                controls.target.set(0.9, 0.5, 0.6);
+            } else if (!isSidebarCollapsed && w < 768) {
+                controls.target.set(0.4, -0.3, 0);
+            } else {
+                controls.target.set(0.4, 0.5, 0);
+            }
+            camera.updateProjectionMatrix();
+        }
+        updateCameraFraming();
+
+        // ==========================================
+        // 2. HỆ THỐNG ÁNH SÁNG (LIGHTING)
+        // ==========================================
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(8, 12, 10);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        const rimLight = new THREE.PointLight(0x38bdf8, 0.7, 20);
+        rimLight.position.set(4, 3, -5);
+        scene.add(rimLight);
+
+        // ==========================================
+        // 3. BỨC TƯỜNG KÍNH PHẲNG & SÀN NHÀ
+        // ==========================================
+        const wallGroup = new THREE.Group();
+        scene.add(wallGroup);
+
+        // Mặt tường kính nằm tại mặt phẳng X = 0
+        const wallGeo = new THREE.BoxGeometry(0.3, 10, 10);
+        const wallMat = new THREE.MeshPhysicalMaterial({
+            color: 0x94a3b8,
+            transparent: true,
+            opacity: 0.35,
+            roughness: 0.1,
+            metalness: 0.1,
+            transmission: 0.4,
+            side: THREE.DoubleSide
+        });
+        const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+        wallMesh.position.set(-0.15, 1.5, 0);
+        wallMesh.receiveShadow = true;
+        wallGroup.add(wallMesh);
+
+        // Viền khung bức tường kính
+        const wallEdges = new THREE.EdgesGeometry(wallGeo);
+        const wallLine = new THREE.LineSegments(wallEdges, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 }));
+        wallLine.position.copy(wallMesh.position);
+        wallGroup.add(wallLine);
+
+        // Lưới gạch men mờ trên mặt tường (X = 0)
+        const gridHelper = new THREE.GridHelper(10, 10, 0x38bdf8, 0x1e293b);
+        gridHelper.rotation.z = Math.PI / 2;
+        gridHelper.position.set(-0.01, 1.5, 0);
+        wallGroup.add(gridHelper);
+
+        // Mặt sàn phía dưới để giác mút rơi xuống chạm đất
+        const floorY = -3.8;
+        const floorGeo = new THREE.PlaneGeometry(24, 24);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+        const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        floorMesh.rotation.x = -Math.PI / 2;
+        floorMesh.position.y = floorY;
+        floorMesh.receiveShadow = true;
+        scene.add(floorMesh);
+
+        const floorGrid = new THREE.GridHelper(24, 24, 0x334155, 0x0f172a);
+        floorGrid.position.y = floorY + 0.01;
+        scene.add(floorGrid);
+
+        // ==========================================
+        // 4. MÔ HÌNH GIÁC MÚT 3D BIẾN DẠNG ĐƯỢC
+        // ==========================================
+        const suctionGroup = new THREE.Group();
+        scene.add(suctionGroup);
+
+        const cupRadius = 1.25;
+        const radialSegments = 64;
+        const profileSegments = 20;
+
+        function createCupGeometry(compressionRatio, peelAmount = 0, peelAngle = -Math.PI / 2) {
+            // compressionRatio: 0 (phồng tự nhiên) -> 1 (ép dẹp sát tường)
+            // peelAmount: 0 (kín mép) -> 1 (bàn tay bẻ cong mép mở ra)
+            // peelAngle: Góc trên mặt phẳng Y-Z nơi người dùng nhấp chuột phải (atan2(y, z))
+            const points = [];
+            const depth = THREE.MathUtils.lerp(0.75, 0.14, compressionRatio);
+            const currentRadius = cupRadius * (1 + compressionRatio * 0.08);
+            const dirY = Math.sin(peelAngle);
+            const dirZ = Math.cos(peelAngle);
+
+            for (let i = 0; i <= profileSegments; i++) {
+                const t = i / profileSegments; // 0 ở tâm đỉnh phễu, 1 ở mép ngoài chạm tường
+                const r = t * currentRadius;
+                const arch = Math.cos(t * Math.PI * 0.5);
+                const x = depth * Math.pow(arch, 1.35);
+                points.push(new THREE.Vector2(r, x));
+            }
+
+            // Tạo độ dày thành phễu để nhìn chân thực
+            const thickness = 0.08;
+            for (let i = profileSegments; i >= 0; i--) {
+                const t = i / profileSegments;
+                const r = t * currentRadius;
+                const arch = Math.cos(t * Math.PI * 0.5);
+                const x = depth * Math.pow(arch, 1.35) + thickness;
+                points.push(new THREE.Vector2(r, x));
+            }
+
+            const geom = new THREE.LatheGeometry(points, radialSegments);
+            // LatheGeometry mặc định xoay quanh trục Y. Ta xoay -90 độ quanh trục Z để trục đối xứng là trục X+
+            geom.rotateZ(-Math.PI / 2);
+
+            // Nếu đang cạy mép phễu (peelAmount > 0), uốn cong các đỉnh quanh đúng góc peelAngle bật ra ngoài (X+)
+            if (peelAmount > 0.001) {
+                const posAttr = geom.attributes.position;
+                for (let i = 0; i < posAttr.count; i++) {
+                    let vx = posAttr.getX(i);
+                    let vy = posAttr.getY(i);
+                    let vz = posAttr.getZ(i);
+
+                    const rad = Math.hypot(vy, vz);
+                    const radialRatio = Math.min(1, rad / currentRadius);
+
+                    // Chiếu vector vị trí (vy, vz) lên hướng góc cạy (dirY, dirZ)
+                    const alignProj = (rad > 0.001) ? ((vy * dirY + vz * dirZ) / rad) : 0;
+
+                    if (alignProj > 0.15 && radialRatio > 0.42) {
+                        const angularFactor = Math.pow((alignProj - 0.15) / 0.85, 1.5);
+                        const edgeFactor = Math.pow((radialRatio - 0.42) / 0.58, 1.55);
+                        const lift = peelAmount * angularFactor * edgeFactor;
+
+                        // Bẻ mép cao su bật ra khỏi tường (+X) và hơi cụp vào tâm hướng ngược góc cạy
+                        vx += lift * 0.72;
+                        vy -= dirY * lift * 0.22;
+                        vz -= dirZ * lift * 0.22;
+                        posAttr.setXYZ(i, vx, vy, vz);
+                    }
+                }
+            }
+
+            geom.computeVertexNormals();
+            return geom;
+        }
+
+        const cupMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.52,
+            roughness: 0.15,
+            metalness: 0.05,
+            transmission: 0.35,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+
+        let cupMesh = new THREE.Mesh(createCupGeometry(0), cupMaterial);
+        cupMesh.castShadow = true;
+        suctionGroup.add(cupMesh);
+
+        // Đường viền mép phễu giúp dễ nhìn độ biến dạng khi cắt ngang
+        const rimRingGeo = new THREE.TorusGeometry(cupRadius, 0.035, 16, 48);
+        rimRingGeo.rotateY(Math.PI / 2);
+        const rimRingMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.8 });
+        const rimRingMesh = new THREE.Mesh(rimRingGeo, rimRingMat);
+        suctionGroup.add(rimRingMesh);
+
+        // 4.1b. Mô hình bàn tay 3D cách điệu dùng để cạy mở mép phễu tại bất kỳ góc nào
+        const peelHandPivot = new THREE.Group();
+        peelHandPivot.visible = false;
+        suctionGroup.add(peelHandPivot);
+
+        const peelHandGroup = new THREE.Group();
+        peelHandPivot.add(peelHandGroup);
+
+        const skinMat = new THREE.MeshStandardMaterial({
+            color: 0xfdba74,
+            roughness: 0.45,
+            metalness: 0.05
+        });
+        const nailMat = new THREE.MeshStandardMaterial({
+            color: 0xffedd5,
+            roughness: 0.25
+        });
+
+        // Lòng bàn tay & cổ tay
+        const palmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.22), skinMat);
+        palmMesh.position.set(0.75, -1.95, 0);
+        palmMesh.rotation.z = -0.35;
+        peelHandGroup.add(palmMesh);
+
+        // Ngón trỏ luồn vào cạy mép phễu
+        const indexFinger = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.68, 16), skinMat);
+        indexFinger.position.set(0.32, -1.52, 0);
+        indexFinger.rotation.z = 0.82;
+        peelHandGroup.add(indexFinger);
+
+        // Móng tay ngón trỏ tạo điểm nhấn rõ nét khi luồn vào mép cao su
+        const fingerNail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.11, 0.09), nailMat);
+        fingerNail.position.set(0.05, -1.32, 0);
+        fingerNail.rotation.z = 0.82;
+        peelHandGroup.add(fingerNail);
+
+        // Các ngón tay còn lại khép nhẹ
+        for (let f = 0; f < 3; f++) {
+            const otherFinger = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.072, 0.46, 12), skinMat);
+            otherFinger.position.set(0.62 + f * 0.06, -1.78 - f * 0.11, (f - 1) * 0.06);
+            otherFinger.rotation.z = 0.45;
+            peelHandGroup.add(otherFinger);
+        }
+
+        // Vùng đệm tương tác vô hình (Hitbox) bao quanh giác mút (dùng opacity: 0 để Raycaster luôn bắt trúng)
+        const hitBoxGeo = new THREE.CylinderGeometry(cupRadius * 1.25, cupRadius * 1.25, 1.8, 24);
+        hitBoxGeo.rotateZ(-Math.PI / 2);
+        const hitBoxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+        const hitBoxMesh = new THREE.Mesh(hitBoxGeo, hitBoxMat);
+        hitBoxMesh.position.x = 0.6;
+        suctionGroup.add(hitBoxMesh);
+
+        // 4.2. Phần núm trụ ở đỉnh phễu & Móc treo kim loại chữ J
+        const knobGroup = new THREE.Group();
+        suctionGroup.add(knobGroup);
+
+        const knobGeo = new THREE.CylinderGeometry(0.32, 0.38, 0.35, 24);
+        knobGeo.rotateZ(-Math.PI / 2);
+        const knobMat = new THREE.MeshPhysicalMaterial({
+            color: 0xf1f5f9,
+            transparent: true,
+            opacity: 0.85,
+            roughness: 0.2
+        });
+        const knobMesh = new THREE.Mesh(knobGeo, knobMat);
+        knobMesh.position.x = 0.18;
+        knobGroup.add(knobMesh);
+
+        // Móc kim loại hình chữ J (TubeGeometry theo CatmullRomCurve3)
+        const hookCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.25, 0, 0),
+            new THREE.Vector3(0.55, 0, 0),
+            new THREE.Vector3(0.55, -0.75, 0),
+            new THREE.Vector3(0.75, -0.95, 0),
+            new THREE.Vector3(0.95, -0.75, 0)
+        ]);
+        const hookGeo = new THREE.TubeGeometry(hookCurve, 32, 0.045, 12, false);
+        const hookMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.88,
+            roughness: 0.18
+        });
+        const hookMesh = new THREE.Mesh(hookGeo, hookMat);
+        hookMesh.castShadow = true;
+        knobGroup.add(hookMesh);
+
+        // 4.3. Vật nặng (Quả cân treo vào móc chữ J)
+        const weightGroup = new THREE.Group();
+        weightGroup.visible = false;
+        weightGroup.position.set(0.75, -0.95, 0);
+        knobGroup.add(weightGroup);
+
+        // Dây treo quả cân
+        const stringGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.6, 8);
+        const stringMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24 });
+        const stringMesh = new THREE.Mesh(stringGeo, stringMat);
+        stringMesh.position.y = -0.3;
+        weightGroup.add(stringMesh);
+
+        // Thân quả cân kim loại
+        const weightBodyGeo = new THREE.CylinderGeometry(0.38, 0.44, 0.75, 24);
+        const weightBodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.3 });
+        const weightBodyMesh = new THREE.Mesh(weightBodyGeo, weightBodyMat);
+        weightBodyMesh.position.y = -0.95;
+        weightBodyMesh.castShadow = true;
+        weightGroup.add(weightBodyMesh);
+
+        // ==========================================
+        // 5. HỆ THỐNG PHÂN TỬ KHÍ (AIR MOLECULES)
+        // ==========================================
+        // Hạt khí bên ngoài (Xanh dương đại diện cho P_ngoài = 1 atm)
+        const outerParticleCount = 130;
+        const outerGeo = new THREE.SphereGeometry(0.045, 8, 8);
+        const outerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const outerParticles = [];
+
+        const outerGroup = new THREE.Group();
+        scene.add(outerGroup);
+
+        for (let i = 0; i < outerParticleCount; i++) {
+            const mesh = new THREE.Mesh(outerGeo, outerMat);
+            // Phân bố ngẫu nhiên xung quanh khu vực phía trước phễu
+            const angle = Math.random() * Math.PI * 2;
+            const rad = 0.2 + Math.random() * 2.4;
+            const x = 0.9 + Math.random() * 2.5;
+            mesh.position.set(x, Math.sin(angle) * rad + 1.0, Math.cos(angle) * rad);
+            outerGroup.add(mesh);
+            outerParticles.push({
+                mesh,
+                vel: new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.08,
+                    (Math.random() - 0.5) * 0.08,
+                    (Math.random() - 0.5) * 0.08
+                )
+            });
+        }
+
+        // Hạt khí bên trong khoang phễu (Màu vàng cam đại diện cho P_trong)
+        const maxInnerParticles = 65;
+        const innerGeo = new THREE.SphereGeometry(0.048, 8, 8);
+        const innerMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        const innerParticles = [];
+
+        for (let i = 0; i < maxInnerParticles; i++) {
+            const mesh = new THREE.Mesh(innerGeo, innerMat);
+            suctionGroup.add(mesh);
+            const angle = Math.random() * Math.PI * 2;
+            const rNorm = Math.sqrt(Math.random()); // Phân bố đều theo diện tích hình tròn
+            innerParticles.push({
+                mesh,
+                angle,
+                rNorm,
+                xNorm: Math.random(),
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.04 + Math.random() * 0.05,
+                escaped: false,
+                escapeVel: new THREE.Vector3()
+            });
+        }
+
+        // ==========================================
+        // 6. HỆ THỐNG VECTOR LỰC 3D TRỰC QUAN
+        // ==========================================
+        const vectorsGroup = new THREE.Group();
+        scene.add(vectorsGroup);
+
+        function createForceArrow(colorHex) {
+            // Mũi tên hướng theo trục Y+ mặc định, ta sẽ xoay và scale theo nhu cầu
+            const dir = new THREE.Vector3(0, 1, 0);
+            const origin = new THREE.Vector3(0, 0, 0);
+            const arrow = new THREE.ArrowHelper(dir, origin, 1, colorHex, 0.28, 0.18);
+            vectorsGroup.add(arrow);
+            return arrow;
+        }
+
+        // Mũi tên áp suất khí quyển bên ngoài đẩy vào phễu (X-)
+        const arrowFOut = createForceArrow(0x22d3ee); // Cyan
+        arrowFOut.setDirection(new THREE.Vector3(-1, 0, 0));
+
+        // Mũi tên áp suất khí bên trong đẩy phễu ra ngoài (X+)
+        const arrowFIn = createForceArrow(0xfbbf24); // Amber
+        arrowFIn.setDirection(new THREE.Vector3(1, 0, 0));
+
+        // Mũi tên trọng lực kéo xuống (Y-)
+        const arrowGravity = createForceArrow(0xf43f5e); // Rose
+        arrowGravity.setDirection(new THREE.Vector3(0, -1, 0));
+
+        // Mũi tên lực ma sát nghỉ hướng lên (Y+)
+        const arrowFriction = createForceArrow(0x34d399); // Emerald
+        arrowFriction.setDirection(new THREE.Vector3(0, 1, 0));
+
+        // ==========================================
+        // 7. TRẠNG THÁI VẬT LÝ & LOGIC MÔ PHỎNG
+        // ==========================================
+        const P_ATM = 101.3; // kPa
+        const CUP_AREA = 0.0025; // Diện tích hiệu dụng (m^2 ~ đường kính 5.6cm)
+        const MU_STATIC = 0.55; // Hệ số ma sát nghỉ cao su - kính
+
+        const state = {
+            mode: 'HOLDING', // 'HOLDING' | 'PLACED_LIGHT' | 'PRESSING' | 'PEELING' | 'STUCK' | 'FALLING'
+            posX: 1.8,       // Khoảng cách mép phễu tới tường (0 = chạm tường)
+            posY: 1.2,       // Độ cao trên tường
+            velY: 0,         // Vận tốc rơi theo phương Y
+            compression: 0,  // Độ ép dẹp phễu [0 -> 1]
+            peelProgress: 0, // Mức độ bàn tay bẻ mở mép phễu [0 -> 1]
+            peelAngle: -Math.PI / 2, // Góc trên chu vi phễu nơi đang cạy
+            airAmount: 1.0,  // Lượng phân tử khí bên trong phễu [0.22 -> 1.0]
+            hasWeight: false,
+            showVectors: true,
+            isSlowMo: false,
+            isPressingBtn: false
+        };
+
+        // DOM Elements
+        const elBadge = document.getElementById('state-badge');
+        const elBanner = document.getElementById('status-banner');
+        const elIcon = document.getElementById('status-icon');
+        const elTitle = document.getElementById('status-title');
+        const elDesc = document.getElementById('status-desc');
+        const elPIn = document.getElementById('val-p-in');
+        const elAirPct = document.getElementById('val-air-pct');
+        const elDeltaP = document.getElementById('val-delta-p');
+        const elFNet = document.getElementById('val-f-net');
+        const elFFric = document.getElementById('val-f-fric');
+        const elWeight = document.getElementById('val-weight');
+        const elGripStatus = document.getElementById('val-grip-status');
+        const elCompression = document.getElementById('val-compression');
+        const barCompression = document.getElementById('bar-compression');
+        const labelWeightBtn = document.getElementById('label-weight-btn');
+
+        function updateBanner(type, icon, title, desc) {
+            elIcon.textContent = icon;
+            elTitle.textContent = title;
+            elDesc.innerHTML = desc;
+
+            elBanner.classList.remove('border-blue-400', 'border-amber-400', 'border-emerald-400', 'border-rose-500');
+            elTitle.classList.remove('text-blue-300', 'text-amber-300', 'text-emerald-300', 'text-rose-400');
+
+            if (type === 'info') {
+                elBanner.classList.add('border-blue-400');
+                elTitle.classList.add('text-blue-300');
+            } else if (type === 'warn') {
+                elBanner.classList.add('border-amber-400');
+                elTitle.classList.add('text-amber-300');
+            } else if (type === 'success') {
+                elBanner.classList.add('border-emerald-400');
+                elTitle.classList.add('text-emerald-300');
+            } else if (type === 'danger') {
+                elBanner.classList.add('border-rose-500');
+                elTitle.classList.add('text-rose-400');
+            }
+        }
+
+        // ==========================================
+        // 8. XỬ LÝ SỰ KIỆN TƯƠNG TÁC NGƯỜI DÙNG
+        // ==========================================
+        // 8.0. Tương tác chuột 3D trực tiếp lên Giác Mút (Kéo thả & Nhấp đúp để ấn)
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+        const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+        const dragIntersectPoint = new THREE.Vector3();
+        const dragOffset = new THREE.Vector3();
+
+        let isDraggingCup = false;
+        let isDblClickPressing = false;
+        let lastCupClickTime = 0;
+        let autoPressTimer = null;
+
+        function updatePointerNDC(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function checkHitSuctionCup(clientX, clientY) {
+            updatePointerNDC(clientX, clientY);
+            suctionGroup.updateMatrixWorld(true);
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects([hitBoxMesh, cupMesh, rimRingMesh, knobMesh, hookMesh], true);
+            return hits.length > 0 ? hits[0] : null;
+        }
+
+        function handlePointerDown3D(clientX, clientY, eventObj) {
+            if (!checkHitSuctionCup(clientX, clientY)) return false;
+
+            // Chặn OrbitControls chiếm quyền xoay camera khi bấm trúng giác mút
+            if (eventObj) {
+                eventObj.stopImmediatePropagation();
+                eventObj.preventDefault();
+            }
+
+            if (autoPressTimer) {
+                clearTimeout(autoPressTimer);
+                autoPressTimer = null;
+            }
+
+            const now = performance.now();
+            const isDouble = (now - lastCupClickTime < 360);
+            lastCupClickTime = now;
+
+            // Khóa xoay camera khi đang tương tác trực tiếp với giác mút
+            controls.enabled = false;
+            state.velY = 0;
+
+            if (isDouble) {
+                // Nhấp đúp -> Ép mạnh giác mút vào tường và tăng lực nhấn
+                isDblClickPressing = true;
+                isDraggingCup = false;
+                state.posX = 0;
+                if (state.posY <= floorY + cupRadius + 0.15) {
+                    state.posY = 1.5;
+                }
+                state.isPressingBtn = true;
+                state.mode = 'PRESSING';
+
+                updateBanner(
+                    'info',
+                    '👇',
+                    'Nhấp đúp: Đang ấn mạnh vào tường!',
+                    'Phễu cao su đang bị ép dẹp để đẩy khí thoát ra ngoài. <b>Thả chuột ra</b> để xem áp suất chênh lệch giữ chặt giác mút!'
+                );
+            } else {
+                // Nhấn giữ chuột trái -> Cầm và kéo di chuyển giác mút tự do
+                isDraggingCup = true;
+                isDblClickPressing = false;
+                state.isPressingBtn = false;
+                state.mode = 'HOLDING';
+                state.airAmount = 1.0;
+                state.compression = 0;
+                resetInnerParticles();
+
+                // Thiết lập mặt phẳng kéo vuông góc tia nhìn camera đi qua tâm giác mút
+                const camDir = new THREE.Vector3();
+                camera.getWorldDirection(camDir);
+                dragPlane.setFromNormalAndCoplanarPoint(camDir, suctionGroup.position);
+                if (raycaster.ray.intersectPlane(dragPlane, dragIntersectPoint)) {
+                    dragOffset.copy(suctionGroup.position).sub(dragIntersectPoint);
+                } else {
+                    dragOffset.set(0, 0, 0);
+                }
+
+                updateBanner(
+                    'info',
+                    '✋',
+                    'Đang cầm di chuyển giác mút',
+                    'Kéo tới sát tường (X = 0) rồi thả ra để đặt hờ, hoặc <b>nhấp đúp</b> lên giác mút để ấn mạnh!'
+                );
+            }
+            return true;
+        }
+
+        function handlePointerMove3D(clientX, clientY) {
+            if (isDraggingCup) {
+                updatePointerNDC(clientX, clientY);
+                raycaster.setFromCamera(pointerNDC, camera);
+                if (raycaster.ray.intersectPlane(dragPlane, dragIntersectPoint)) {
+                    const targetPos = dragIntersectPoint.clone().add(dragOffset);
+                    // Giới hạn không xuyên qua tường kính (X >= 0) và không chìm dưới sàn
+                    state.posX = THREE.MathUtils.clamp(targetPos.x, 0, 4.5);
+                    state.posY = THREE.MathUtils.clamp(targetPos.y, floorY + cupRadius, 4.2);
+
+                    if (state.posX < 0.12) {
+                        state.posX = 0; // Hít nhẹ vào mặt phẳng tường khi đưa lại gần
+                    }
+                }
+                renderer.domElement.style.cursor = 'grabbing';
+                return;
+            }
+
+            if (isDblClickPressing) {
+                renderer.domElement.style.cursor = 'ns-resize';
+                return;
+            }
+
+            // Đổi con trỏ chuột khi di qua giác mút để báo hiệu có thể tương tác
+            if (checkHitSuctionCup(clientX, clientY)) {
+                renderer.domElement.style.cursor = 'grab';
+            } else {
+                renderer.domElement.style.cursor = 'default';
+            }
+        }
+
+        function handlePointerUp3D() {
+            if (isDraggingCup) {
+                isDraggingCup = false;
+                controls.enabled = true;
+                renderer.domElement.style.cursor = 'grab';
+
+                if (state.posX <= 0.02) {
+                    // Thả khi đang đặt hờ lên tường -> Áp suất cân bằng -> Rơi
+                    state.posX = 0;
+                    state.mode = 'PLACED_LIGHT';
+                    updateBanner(
+                        'warn',
+                        '⚠️',
+                        'Đặt hờ lên tường → Không dính!',
+                        'Bạn mới chỉ đặt hờ nên khí bên trong không thoát ra (<b>P<sub>trong</sub> = P<sub>ngoài</sub></b>). Hãy <b>nhấp đúp</b> lên giác mút để ấn mạnh!'
+                    );
+                } else {
+                    // Thả ngoài không trung -> Rơi tự do
+                    state.mode = 'FALLING';
+                }
+            }
+
+            if (isDblClickPressing) {
+                // Nếu người dùng nhấp đúp nhanh (chưa kịp nén đủ 85%), tự động ấn hết hành trình rồi mới thả tay
+                if (state.compression < 0.85) {
+                    autoPressTimer = setTimeout(() => {
+                        isDblClickPressing = false;
+                        controls.enabled = true;
+                        stopPressing();
+                    }, 550);
+                } else {
+                    isDblClickPressing = false;
+                    controls.enabled = true;
+                    renderer.domElement.style.cursor = 'grab';
+                    stopPressing();
+                }
+            }
+        }
+
+        // Dùng capture: true trên pointerdown để bắt sự kiện TRƯỚC OrbitControls
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button === 2) {
+                // Chuột phải lên giác mút -> Xác định chính xác tọa độ điểm bấm trên phễu để cạy tại đó
+                const hit = checkHitSuctionCup(e.clientX, e.clientY);
+                if (hit) {
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                    const localPt = suctionGroup.worldToLocal(hit.point.clone());
+                    const angle = (Math.hypot(localPt.y, localPt.z) > 0.05)
+                        ? Math.atan2(localPt.y, localPt.z)
+                        : -Math.PI / 2;
+                    triggerPeelAction(angle);
+                }
+                return;
+            }
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            handlePointerDown3D(e.clientX, e.clientY, e);
+        }, { capture: true });
+
+        window.addEventListener('pointermove', (e) => {
+            handlePointerMove3D(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('pointerup', () => {
+            handlePointerUp3D();
+        });
+
+        // Chặn menu chuột phải mặc định trên vùng canvas 3D
+        renderer.domElement.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+
+        // 1. Đặt hờ lên tường (Không ấn -> Không khí không thoát ra -> P_trong = P_ngoài -> Rơi!)
+        document.getElementById('btn-place-light').addEventListener('click', () => {
+            state.isPressingBtn = false;
+            isDblClickPressing = false;
+            isDraggingCup = false;
+            controls.enabled = true;
+            state.mode = 'PLACED_LIGHT';
+            state.posX = 0;
+            state.posY = 1.6;
+            state.velY = 0;
+            state.compression = 0;
+            state.peelProgress = 0;
+            peelHandPivot.visible = false;
+            state.airAmount = 1.0;
+            resetInnerParticles();
+
+            updateBanner(
+                'warn',
+                '⚠️',
+                'Đặt hờ lên tường → Không dính!',
+                'Vì không ấn ép phễu nên không khí bên trong không thoát ra (<b>P<sub>trong</sub> = P<sub>ngoài</sub> = 101.3 kPa</b>). Không có lực ép nên không có ma sát giữ lại → Giác mút trượt rơi!'
+            );
+        });
+
+        // 4. Cạy mép phễu (Bàn tay bẻ mở mép tại đúng vị trí chỉ định cho không khí tràn vào)
+        function triggerPeelAction(targetAngle = -Math.PI / 2) {
+            if (state.posX > 0.05) {
+                updateBanner(
+                    'warn',
+                    '🖐️',
+                    'Giác mút chưa áp vào tường!',
+                    'Hãy đưa giác mút áp sát vào tường và ấn chặt trước, sau đó di chuột tới mép bất kỳ và nhấn <b>chuột phải</b> để cạy!'
+                );
+                return;
+            }
+            if (state.mode === 'PEELING') return;
+
+            state.isPressingBtn = false;
+            isDblClickPressing = false;
+            isDraggingCup = false;
+            controls.enabled = true;
+            state.mode = 'PEELING';
+            state.peelAngle = targetAngle;
+            state.peelProgress = 0.05;
+
+            // Xoay trục bàn tay quanh trục X của giác mút tới đúng góc vị trí vừa nhấp chuột phải
+            // (Mặc định bàn tay nằm ở đáy -Y tức góc -PI/2, nên góc xoay quanh X là targetAngle + PI/2)
+            peelHandPivot.rotation.x = -(targetAngle + Math.PI / 2);
+            peelHandPivot.visible = true;
+
+            updateBanner(
+                'danger',
+                '🖐️',
+                'Bàn tay đang cạy mở mép phễu tại vị trí chọn!',
+                'Ngón tay bẻ hở mép cao su ngay tại điểm bạn chỉ định cho <b>không khí bên ngoài tràn ùa vào trong</b> (<b>P<sub>trong</sub> = P<sub>ngoài</sub></b>)!'
+            );
+        }
+
+        document.getElementById('btn-peel').addEventListener('click', () => triggerPeelAction(-Math.PI / 2));
+
+        // 5. Đặt lại ban đầu
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            state.mode = 'HOLDING';
+            state.posX = 1.8;
+            state.posY = 1.2;
+            state.velY = 0;
+            state.compression = 0;
+            state.peelProgress = 0;
+            peelHandPivot.visible = false;
+            state.airAmount = 1.0;
+            state.isPressingBtn = false;
+            resetInnerParticles();
+
+            updateBanner(
+                'info',
+                '💡',
+                'Sẵn sàng thí nghiệm',
+                'Hãy thử <b>Đặt hờ lên tường</b>, <b>Nhấp đúp ấn mạnh</b>, hoặc <b>Chuột phải tại mép phễu bất kỳ</b> để dùng tay cạy mở!'
+            );
+        });
+
+        // 2. Nhấn giữ để ấn mạnh vào tường
+        const btnPress = document.getElementById('btn-press-hold');
+        
+        function startPressing(e) {
+            if (e) e.preventDefault();
+            if (state.posY <= floorY + cupRadius + 0.2) {
+                state.posY = 1.5; // Nhấc lại lên tường nếu đang nằm dưới sàn
+            }
+            state.posX = 0;
+            state.velY = 0;
+            state.isPressingBtn = true;
+            state.mode = 'PRESSING';
+
+            updateBanner(
+                'info',
+                '👇',
+                'Đang ấn mạnh phễu vào tường...',
+                'Phễu cao su bị ép dẹp, <b>đẩy các phân tử không khí bên trong thoát ra ngoài</b> theo mép phễu. Hãy thả tay ra để xem hiện tượng!'
+            );
+        }
+
+        function stopPressing() {
+            if (!state.isPressingBtn) return;
+            state.isPressingBtn = false;
+            state.mode = 'STUCK';
+
+            // Kiểm tra xem đã ấn đủ sâu chưa
+            if (state.airAmount < 0.75) {
+                updateBanner(
+                    'success',
+                    '✅',
+                    'Đã thả tay → Giác mút bám chặt!',
+                    'Phễu đàn hồi tăng thể tích làm áp suất bên trong giảm mạnh (<b>P<sub>trong</sub> &lt; P<sub>ngoài</sub></b>). Áp suất khí quyển bên ngoài ép chặt giác mút vào tường!'
+                );
+            } else {
+                updateBanner(
+                    'warn',
+                    '⚠️',
+                    'Ấn quá nhẹ, chưa đủ chân không!',
+                    'Bạn thả tay quá sớm nên khí thoát ra chưa đủ nhiều. Chênh lệch áp suất quá nhỏ không thắng nổi trọng lực!'
+                );
+            }
+        }
+
+        btnPress.addEventListener('mousedown', startPressing);
+        btnPress.addEventListener('touchstart', startPressing, { passive: false });
+        window.addEventListener('mouseup', stopPressing);
+        window.addEventListener('touchend', stopPressing);
+
+        // 3. Treo / Tháo vật nặng
+        document.getElementById('btn-hang-weight').addEventListener('click', () => {
+            state.hasWeight = !state.hasWeight;
+            weightGroup.visible = state.hasWeight;
+            labelWeightBtn.textContent = state.hasWeight ? '(Đang treo vật 32N)' : '(Đang không treo)';
+
+            if (state.hasWeight && state.mode === 'STUCK') {
+                updateBanner(
+                    'info',
+                    '🏋️',
+                    'Đã treo thêm vật nặng vào móc!',
+                    'Quan sát so sánh giữa <b>Lực ma sát nghỉ cực đại (F<sub>ms</sub>)</b> và <b>Trọng lực (P)</b> xem giác mút có chịu nổi không!'
+                );
+            }
+        });
+
+        // Bật/Tắt Slow Motion (Chuyển động chậm 0.25x)
+        const btnSlowMo = document.getElementById('btn-slow-mo');
+        btnSlowMo.addEventListener('click', () => {
+            state.isSlowMo = !state.isSlowMo;
+            if (state.isSlowMo) {
+                btnSlowMo.textContent = '🐢 Slow-Mo: BẬT (0.25x)';
+                btnSlowMo.className = 'px-2 py-1 rounded-lg text-[11px] font-medium bg-amber-600/35 text-amber-200 border border-amber-400/50 transition hover:bg-amber-600/45';
+            } else {
+                btnSlowMo.textContent = '🐢 Slow-Mo: TẮT';
+                btnSlowMo.className = 'px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-200 border border-slate-700 transition hover:bg-slate-700';
+            }
+        });
+
+        // Bật/Tắt Vector lực
+        const btnToggleVectors = document.getElementById('btn-toggle-vectors');
+        btnToggleVectors.addEventListener('click', () => {
+            state.showVectors = !state.showVectors;
+            vectorsGroup.visible = state.showVectors;
+            btnToggleVectors.textContent = state.showVectors ? '↗️ Vector: BẬT' : '↗️ Vector: TẮT';
+        });
+
+        // Chuyển góc nhìn Camera
+        document.getElementById('btn-cam-3d').addEventListener('click', () => {
+            camera.position.set(6.5, 2.0, 7.8);
+            controls.target.set(0.4, 0.5, 0);
+        });
+
+        document.getElementById('btn-cam-side').addEventListener('click', () => {
+            // Góc nhìn mặt cắt ngang vuông góc trục X-Y để thấy rõ độ lún của phễu và hạt khí
+            camera.position.set(0.5, state.posY, 6.2);
+            controls.target.set(0.4, state.posY, 0);
+        });
+
+        // Thu gọn / Mở rộng bảng điều khiển
+        const controlSidebar = document.getElementById('control-sidebar');
+        const btnOpenPanel = document.getElementById('btn-open-panel');
+        const btnCollapsePanel = document.getElementById('btn-collapse-panel');
+
+        btnCollapsePanel.addEventListener('click', () => {
+            isSidebarCollapsed = true;
+            controlSidebar.classList.add('hidden');
+            btnOpenPanel.classList.remove('hidden');
+            updateCameraFraming();
+        });
+
+        btnOpenPanel.addEventListener('click', () => {
+            isSidebarCollapsed = false;
+            controlSidebar.classList.remove('hidden');
+            btnOpenPanel.classList.add('hidden');
+            updateCameraFraming();
+        });
+
+        function resetInnerParticles() {
+            innerParticles.forEach(p => {
+                p.escaped = false;
+                p.mesh.visible = true;
+            });
+        }
+
+        // ==========================================
+        // 9. CẬP NHẬT VẬT LÝ & ANIMATION LOOP
+        // ==========================================
+        let lastCompression = -1;
+        let lastPeelProgress = -1;
+
+        function updatePhysics(dt) {
+            // 1. Cập nhật biến dạng phễu (compression), thao tác cạy mép (peelProgress) và lượng khí (airAmount)
+            if (state.mode === 'PEELING') {
+                // Bàn tay tiến vào và bẻ cong mép phễu ra ngoài tại đúng góc peelAngle
+                state.peelProgress = Math.min(1.0, state.peelProgress + dt * 2.2);
+                peelHandPivot.visible = true;
+                // Chuyển động ngón tay cạy hất từ tường (+X) và nhích vào tâm (+Y cục bộ của handPivot)
+                peelHandGroup.position.set(
+                    THREE.MathUtils.lerp(0.35, -0.05, state.peelProgress),
+                    THREE.MathUtils.lerp(-0.25, 0.08, state.peelProgress),
+                    0
+                );
+                peelHandGroup.rotation.z = THREE.MathUtils.lerp(-0.25, 0.18, state.peelProgress);
+
+                // Khi mép phễu bắt đầu hở (peelProgress > 0.25), không khí bên ngoài tràn ùa vào rất nhanh
+                if (state.peelProgress > 0.25) {
+                    state.airAmount = Math.min(1.0, state.airAmount + dt * 2.8);
+                }
+
+                // Khi đã cạy xong và khí tràn đầy khoang phễu -> Rút tay ra và giác mút rơi xuống
+                if (state.peelProgress >= 1.0 && state.airAmount >= 0.99) {
+                    state.airAmount = 1.0;
+                    state.compression = 0;
+                    state.mode = 'FALLING';
+                    resetInnerParticles();
+                    updateBanner(
+                        'danger',
+                        '💨',
+                        'Khí đã tràn đầy → Giác mút rơi xuống!',
+                        'Không khí lấp đầy khoang phễu khiến <b>P<sub>trong</sub> = P<sub>ngoài</sub> = 101.3 kPa</b>. Mất lực ép bám dính nên giác mút rơi tự do!'
+                    );
+                }
+            } else {
+                // Thu hồi trạng thái cạy mép mượt mà sau khi cạy xong
+                if (state.peelProgress > 0) {
+                    state.peelProgress = Math.max(0, state.peelProgress - dt * 3.0);
+                    peelHandGroup.position.x += dt * 1.5;
+                    if (state.peelProgress <= 0.01) {
+                        state.peelProgress = 0;
+                        peelHandPivot.visible = false;
+                    }
+                }
+            }
+
+            if (state.isPressingBtn) {
+                state.posX = 0;
+                state.compression = Math.min(1.0, state.compression + dt * 1.4);
+                // Khi ép dẹp phễu, thể tích giảm nên khí bên trong bị đẩy thoát ra ngoài
+                const minPossibleAir = 1.0 - state.compression * 0.76; // Giảm tối đa còn 24% lượng khí
+                if (state.airAmount > minPossibleAir) {
+                    state.airAmount = Math.max(0.24, minPossibleAir);
+                }
+            } else if (state.mode !== 'PEELING') {
+                // Khi thả tay ra, phễu cao su có xu hướng đàn hồi bật trở lại hình dạng cũ
+                // Tuy nhiên nếu bên trong chân không mạnh (airAmount nhỏ), áp suất khí quyển giữ phễu hơi lún nhẹ (~0.15)
+                const targetComp = (state.posX === 0 && state.airAmount < 0.95)
+                    ? (1.0 - state.airAmount) * 0.25
+                    : 0;
+                state.compression += (targetComp - state.compression) * Math.min(1, dt * 10);
+            }
+
+            // Cập nhật hình học 3D của phễu nếu độ nén hoặc độ cạy mép thay đổi
+            if (Math.abs(state.compression - lastCompression) > 0.005 || Math.abs(state.peelProgress - lastPeelProgress) > 0.005) {
+                cupMesh.geometry.dispose();
+                cupMesh.geometry = createCupGeometry(state.compression, state.peelProgress, state.peelAngle);
+                lastCompression = state.compression;
+                lastPeelProgress = state.peelProgress;
+
+                // Cập nhật vị trí núm và móc treo theo đỉnh phễu
+                const currentDepth = THREE.MathUtils.lerp(0.75, 0.14, state.compression);
+                knobGroup.position.x = currentDepth + 0.04;
+
+                // Cập nhật vòng mép phễu hơi giãn ra khi ép dẹp (ẩn nhẹ khi đang bẻ cong mép)
+                const scaleR = 1 + state.compression * 0.08;
+                rimRingMesh.scale.set(1, scaleR, scaleR);
+                rimRingMesh.visible = state.peelProgress < 0.05;
+            }
+
+            // 2. Tính toán Áp suất & Lực vật lý thực tế
+            // Theo định luật Boyle-Mariotte (P1*V1 = P2*V2):
+            // Khi đang ấn mạnh (compression cao), thể tích V giảm tỉ lệ với lượng khí thoát ra nên P_trong ~ P_ATM
+            // Khi thả tay ra, V tăng trở lại (~1.0) trong khi lượng khí n chỉ còn airAmount => P_trong = P_ATM * (airAmount / V_current)
+            const relativeVolume = THREE.MathUtils.lerp(1.0, 0.24, state.compression);
+            let pIn = P_ATM * (state.airAmount / relativeVolume);
+            pIn = Math.min(P_ATM, Math.max(24.0, pIn)); // Giới hạn thực tế
+
+            // Nếu chưa chạm tường hoặc mép phễu đang bị bàn tay cạy hở, áp suất cân bằng với khí quyển
+            if (state.posX > 0.01 || state.peelProgress > 0.45) {
+                pIn = P_ATM;
+            }
+
+            const deltaP = Math.max(0, P_ATM - pIn); // kPa
+            // Lực ép khí quyển ròng F_ép = ΔP (Pa) * S (m^2)
+            // Cộng thêm lực tay ấn nếu đang nhấn giữ
+            const airClampForce = (deltaP * 1000) * CUP_AREA; // Newton (N)
+            const handForce = state.isPressingBtn ? 45.0 : 0;
+            const totalNormalForce = airClampForce + handForce;
+
+            // Lực ma sát nghỉ cực đại F_ms_max = mu * N
+            const maxFrictionForce = (state.posX <= 0.01) ? MU_STATIC * totalNormalForce : 0;
+
+            // Trọng lực P = m * g (Giác mút nhẹ ~ 0.5N, treo thêm vật nặng ~ 32N)
+            const weightForce = state.hasWeight ? 32.0 : 0.5;
+
+            // 3. Chuyển động rơi / trượt trên tường
+            const minAllowedY = floorY + cupRadius;
+
+            if (state.mode === 'HOLDING') {
+                // Đang cầm lơ lửng trước tường
+                state.velY = 0;
+            } else if (state.isPressingBtn || state.mode === 'PEELING') {
+                // Đang giữ bằng tay (ấn hoặc cạy mép)
+                state.velY = 0;
+            } else if (state.posX <= 0.01) {
+                // Đang áp sát tường: So sánh Lực ma sát nghỉ cực đại với Trọng lực
+                if (maxFrictionForce >= weightForce && state.posY > minAllowedY) {
+                    // Bám dính chắc chắn!
+                    state.velY = 0;
+                    state.mode = 'STUCK';
+                } else {
+                    // Không đủ lực ma sát -> Trượt rơi xuống dọc theo tường!
+                    if (state.posY > minAllowedY) {
+                        const netDownForce = Math.max(0.2, weightForce - maxFrictionForce);
+                        const accel = (netDownForce / (state.hasWeight ? 3.2 : 0.25)) * 4.5;
+                        state.velY -= accel * dt;
+                        state.posY += state.velY * dt;
+
+                        if (state.mode === 'STUCK') {
+                            state.mode = 'FALLING';
+                            updateBanner(
+                                'danger',
+                                '📉',
+                                'Quá tải! Trọng lực thắng lực ma sát!',
+                                'Vật treo quá nặng (<b>P &gt; F<sub>ms</sub></b>) khiến giác mút bị trượt rơi xuống!'
+                            );
+                        }
+                    } else {
+                        // Chạm sàn nhà
+                        state.posY = minAllowedY;
+                        state.velY = 0;
+                        // Khi chạm sàn, giác mút hơi bật ra khỏi tường
+                        state.posX = Math.min(0.4, state.posX + dt * 1.5);
+                    }
+                }
+            } else {
+                // Đang rơi tự do ngoài tường
+                if (state.posY > minAllowedY) {
+                    state.velY -= 9.8 * dt;
+                    state.posY += state.velY * dt;
+                } else {
+                    state.posY = minAllowedY;
+                    state.velY = 0;
+                }
+            }
+
+            suctionGroup.position.set(state.posX, state.posY, 0);
+
+            // 4. Cập nhật các phân tử khí (Air Molecules)
+            // Hạt khí bên ngoài chuyển động hỗn loạn
+            outerParticles.forEach(p => {
+                p.mesh.position.add(p.vel);
+                // Giữ hạt trong vùng không gian quan sát trước tường
+                if (p.mesh.position.x < 0.25 || p.mesh.position.x > 3.6) p.vel.x *= -1;
+                if (p.mesh.position.y < state.posY - 2.2 || p.mesh.position.y > state.posY + 2.2) p.vel.y *= -1;
+                if (p.mesh.position.z < -2.4 || p.mesh.position.z > 2.4) p.vel.z *= -1;
+            });
+
+            // Hạt khí bên trong phễu
+            const visibleCount = Math.round(maxInnerParticles * state.airAmount);
+            const currentDepth = THREE.MathUtils.lerp(0.70, 0.10, state.compression);
+            const currentRadius = cupRadius * (1 + state.compression * 0.08) * 0.92;
+
+            innerParticles.forEach((p, idx) => {
+                p.phase += p.speed;
+                if (idx < visibleCount) {
+                    // Hạt ở lại bên trong khoang phễu
+                    p.escaped = false;
+                    p.mesh.visible = true;
+                    const r = p.rNorm * currentRadius * (0.85 + 0.15 * Math.sin(p.phase));
+                    const theta = p.angle + Math.sin(p.phase * 0.7) * 0.3;
+                    const maxArchX = currentDepth * Math.pow(Math.cos((r / currentRadius) * Math.PI * 0.5), 1.35);
+                    const x = 0.03 + Math.abs(Math.sin(p.phase * 1.3 + p.xNorm * 5)) * Math.max(0.04, maxArchX - 0.04);
+
+                    p.mesh.position.set(x, Math.sin(theta) * r, Math.cos(theta) * r);
+                } else {
+                    // Hạt vừa bị ép thoát ra ngoài theo mép phễu!
+                    if (!p.escaped && state.isPressingBtn) {
+                        p.escaped = true;
+                        p.mesh.visible = true;
+                        const outDirY = Math.sin(p.angle);
+                        const outDirZ = Math.cos(p.angle);
+                        p.mesh.position.set(0.06, outDirY * currentRadius, outDirZ * currentRadius);
+                        p.escapeVel.set(0.02 + Math.random() * 0.03, outDirY * 0.06, outDirZ * 0.06);
+                    } else if (state.mode === 'PEELING' && state.peelProgress > 0.2) {
+                        // Khi cạy mép, các hạt khí ùa ngược từ chính khe hở tại góc peelAngle vào tâm phễu!
+                        p.escaped = false;
+                        p.mesh.visible = true;
+                        const rushProgress = (idx / maxInnerParticles);
+                        const entryRadius = currentRadius * (1.28 - rushProgress * 1.12);
+                        const spreadAngle = state.peelAngle + Math.sin(p.angle) * 0.35 * (1 - rushProgress * 0.5);
+                        p.mesh.position.set(
+                            0.12 + (1 - rushProgress) * 0.48,
+                            Math.sin(spreadAngle) * entryRadius,
+                            Math.cos(spreadAngle) * entryRadius
+                        );
+                    }
+
+                    if (p.escaped) {
+                        p.mesh.position.add(p.escapeVel);
+                        if (p.mesh.position.length() > 3.2) {
+                            p.mesh.visible = false;
+                        }
+                    } else if (state.mode !== 'PEELING') {
+                        p.mesh.visible = false;
+                    }
+                }
+            });
+
+            // 5. Cập nhật vị trí & kích thước các mũi tên Vector Lực
+            if (state.showVectors) {
+                const centerCupX = state.posX + currentDepth + 0.35;
+                
+                // F_ngoài (Luôn lớn và ổn định từ khí quyển ép vào)
+                arrowFOut.position.set(centerCupX + 1.5, state.posY, 0);
+                arrowFOut.setLength(1.45, 0.28, 0.18);
+
+                // F_trong (Tỉ lệ thuận với áp suất P_trong bên trong phễu)
+                const ratioPIn = pIn / P_ATM;
+                arrowFIn.position.set(state.posX + 0.05, state.posY, 0);
+                arrowFIn.setLength(Math.max(0.25, 1.45 * ratioPIn), 0.25, 0.16);
+
+                // Trọng lực P (Kéo xuống từ tâm móc)
+                const gravLen = state.hasWeight ? 1.65 : 0.75;
+                arrowGravity.position.set(centerCupX, state.posY - 0.1, 0);
+                arrowGravity.setLength(gravLen, 0.25, 0.16);
+
+                // Lực ma sát nghỉ F_ms (Chỉ xuất hiện khi áp sát tường và có lực ép)
+                if (state.posX <= 0.01 && maxFrictionForce > 0.1) {
+                    arrowFriction.visible = true;
+                    const actualFric = Math.min(weightForce, maxFrictionForce);
+                    const fricLen = state.hasWeight ? (actualFric / 32.0) * 1.65 : (actualFric / 0.5) * 0.75;
+                    arrowFriction.position.set(0.03, state.posY + 0.1, 0);
+                    arrowFriction.setLength(Math.max(0.3, Math.min(1.8, fricLen)), 0.25, 0.16);
+                } else {
+                    arrowFriction.visible = false;
+                }
+            }
+
+            // 6. Cập nhật Giao diện Thông số (UI Telemetry)
+            elPIn.textContent = `${pIn.toFixed(1)} kPa`;
+            elAirPct.textContent = `Lượng khí: ${Math.round(state.airAmount * 100)}%`;
+            elDeltaP.textContent = `${deltaP.toFixed(1)} kPa`;
+            elFNet.textContent = `Lực ép ròng: ${airClampForce.toFixed(1)} N`;
+            elFFric.textContent = maxFrictionForce.toFixed(1);
+            elWeight.textContent = weightForce.toFixed(1);
+
+            const compPct = Math.round(state.compression * 100);
+            elCompression.textContent = `${compPct}%`;
+            barCompression.style.width = `${compPct}%`;
+
+            // Cập nhật trạng thái Badge
+            if (state.mode === 'HOLDING') {
+                elBadge.textContent = 'Đang cầm trên tay';
+                elBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-700 text-slate-200';
+                elGripStatus.textContent = 'Chưa chạm tường';
+            } else if (state.mode === 'PRESSING') {
+                elBadge.textContent = 'Đang ấn đẩy khí';
+                elBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600 text-white';
+                elGripStatus.textContent = 'Đang ép khí thoát ra';
+            } else if (state.mode === 'PEELING') {
+                elBadge.textContent = 'Đang cạy mép phễu';
+                elBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-600 text-white';
+                elGripStatus.textContent = 'Không khí đang tràn vào';
+            } else if (state.mode === 'STUCK') {
+                elBadge.textContent = 'Đang bám chặt!';
+                elBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white';
+                elGripStatus.textContent = 'F_ms ≥ P (Bám vững)';
+            } else {
+                elBadge.textContent = 'Trượt / Rơi xuống';
+                elBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-600 text-white';
+                elGripStatus.textContent = 'F_ms < P (Không dính)';
+            }
+        }
+
+        // Vòng lặp Render chính
+        let prevTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const rawDt = Math.min(0.05, (now - prevTime) / 1000);
+            prevTime = now;
+
+            const timeScale = state.isSlowMo ? 0.25 : 1.0;
+            updatePhysics(rawDt * timeScale);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Xử lý thay đổi kích thước màn hình
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateCameraFraming();
+        });
+
+        window.onload = function() {
+            animate();
+        };
+    </script>
+</body>
+</html>
