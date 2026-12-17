@@ -195,6 +195,11 @@
             <button onclick="toggleInfoModal()" class="glass-panel px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-300 border border-sky-400/40 hover:bg-slate-800 transition flex items-center gap-1" title="Xem nguyên lý vật lý">
                 <span>ℹ️</span><span class="hidden sm:inline">Nguyên lý</span>
             </button>
+
+            <!-- Fullscreen Toggle Button -->
+            <button id="btn-fullscreen" onclick="toggleFullscreen()" class="glass-panel px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-300 border border-emerald-400/40 hover:bg-slate-800 transition flex items-center gap-1" title="Bật / Tắt toàn màn hình">
+                <span id="icon-fullscreen">⛶</span><span id="text-fullscreen" class="hidden sm:inline">Toàn màn hình</span>
+            </button>
         </div>
     </header>
 
@@ -3968,6 +3973,41 @@
             modal.classList.toggle('hidden');
             modal.classList.toggle('flex');
         }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                const docEl = document.documentElement;
+                if (docEl.requestFullscreen) {
+                    docEl.requestFullscreen().catch(() => {});
+                } else if (docEl.webkitRequestFullscreen) {
+                    docEl.webkitRequestFullscreen();
+                } else if (docEl.msRequestFullscreen) {
+                    docEl.msRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+            }
+        }
+
+        function updateFullscreenButtonUI() {
+            const isFs = !!document.fullscreenElement;
+            const icon = document.getElementById('icon-fullscreen');
+            const text = document.getElementById('text-fullscreen');
+            if (icon && text) {
+                icon.textContent = isFs ? '🗗' : '⛶';
+                text.textContent = isFs ? 'Thu nhỏ' : 'Toàn màn hình';
+            }
+            onWindowResize();
+        }
+
+        document.addEventListener('fullscreenchange', updateFullscreenButtonUI);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenButtonUI);
 
         function onWindowResize() {
             renderer.setSize(window.innerWidth, window.innerHeight);
