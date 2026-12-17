@@ -145,70 +145,63 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- TOP HEADER: 3-TAB NAVIGATION & CONTEXTUAL CAMERA / ACTION BAR         -->
+    <!-- TOP HEADER NAVIGATION BAR (3 EXPERIMENTS & ACTION BUTTONS)            -->
     <!-- ===================================================================== -->
     <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <!-- 3 Main Experiment Tabs -->
-        <div class="glass-panel p-1.5 rounded-2xl shadow-xl pointer-events-auto flex items-center gap-1 overflow-x-auto max-w-full">
-            <button onclick="switchMainTab('suction')" id="main-tab-suction" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-lg transition flex items-center gap-1.5 shrink-0">
-                <span>🧲</span>
-                <span>Giác mút <span class="hidden lg:inline opacity-85 font-medium">(Hình 16.10)</span></span>
+        <!-- Main 3-Experiment Tabs -->
+        <nav class="glass-panel rounded-2xl p-1.5 shadow-xl flex items-center gap-1 pointer-events-auto overflow-x-auto max-w-full">
+            <button id="main-tab-suction" onclick="switchMainTab('suction')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-lg transition flex items-center gap-1.5 shrink-0">
+                <span>🧲</span><span class="whitespace-nowrap">Giác mút (16.10)</span>
             </button>
-            <button onclick="switchMainTab('hovercraft')" id="main-tab-hovercraft" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5 shrink-0">
-                <span>🚢</span>
-                <span>Tàu đệm khí <span class="hidden lg:inline opacity-85 font-medium">(Hình 16.12)</span></span>
+            <button id="main-tab-hovercraft" onclick="switchMainTab('hovercraft')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5 shrink-0">
+                <span>🚢</span><span class="whitespace-nowrap">Tàu đệm khí (16.12)</span>
             </button>
-            <button onclick="switchMainTab('sprayer')" id="main-tab-sprayer" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5 shrink-0">
-                <span>🧴</span>
-                <span>Bình xịt <span class="hidden lg:inline opacity-85 font-medium">(Hình 16.11)</span></span>
+            <button id="main-tab-sprayer" onclick="switchMainTab('sprayer')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:bg-slate-800 transition flex items-center gap-1.5 shrink-0">
+                <span>🧴</span><span class="whitespace-nowrap">Bình xịt (16.11)</span>
             </button>
-        </div>
+        </nav>
 
-        <!-- Right Quick Action Bar (Adapts to Active Tab) -->
-        <div class="glass-panel p-1.5 rounded-2xl shadow-xl pointer-events-auto flex items-center gap-1 overflow-x-auto max-w-full">
-            <!-- Suction Quick Actions -->
-            <div id="header-actions-suction" class="flex items-center gap-1">
-                <button id="btn-suction-cam-3d" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white shadow transition">
-                    🎥 Góc 3D
-                </button>
-                <button id="btn-suction-cam-side" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
-                    🔬 Cắt ngang
-                </button>
+        <!-- Right Quick Action Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Actions for Tab 1: Suction Cup -->
+            <div id="header-actions-suction" class="flex items-center gap-1.5">
                 <button id="btn-slow-mo" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
                     🐢 Slow-Mo: TẮT
                 </button>
-                <button id="btn-toggle-vectors" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/40 transition">
+                <button id="btn-toggle-vectors" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
                     ↗️ Vector: BẬT
                 </button>
-            </div>
-
-            <!-- Hovercraft & Sprayer Quick Actions -->
-            <div id="header-actions-vehicles" class="hidden items-center gap-1">
-                <button onclick="startStoryMode()" id="btn-story-start" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg transition flex items-center gap-1.5">
-                    <span>🎬</span> <span>Thuyết minh tự động</span>
+                <button id="btn-suction-cam-3d" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-white shadow hover:bg-sky-400 transition">
+                    🎥 Góc 3D
                 </button>
-                <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
-                <button onclick="setCameraView('3d')" id="cam-3d" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-white shadow transition">
-                    Toàn cảnh 3D
-                </button>
-                <button onclick="setCameraView('cross')" id="cam-cross" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
-                    Mặt cắt SGK
-                </button>
-                <button onclick="setCameraView('detail')" id="cam-detail" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
-                    Cận cảnh áp suất
+                <button id="btn-suction-cam-side" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
+                    📐 Nhìn ngang
                 </button>
             </div>
 
-            <button onclick="toggleInfoModal()" class="ml-0.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 text-sky-300 border border-sky-500/30 hover:bg-slate-700 transition flex items-center gap-1">
-                <span>📖</span> <span class="hidden sm:inline">Nguyên lý</span>
+            <!-- Actions for Tabs 2 & 3: Hovercraft & Sprayers -->
+            <div id="header-actions-vehicles" class="hidden items-center gap-1.5">
+                <div class="glass-panel rounded-xl p-1 flex items-center gap-1">
+                    <button id="cam-3d" onclick="setCameraView('3d')" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow transition">3D</button>
+                    <button id="cam-cross" onclick="setCameraView('cross')" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Mặt cắt</button>
+                    <button id="cam-detail" onclick="setCameraView('detail')" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Cận cảnh</button>
+                </div>
+                <button onclick="startStoryMode()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow transition flex items-center gap-1">
+                    <span>🎬</span><span class="hidden sm:inline">Thuyết minh</span>
+                </button>
+            </div>
+
+            <!-- Info Modal Button -->
+            <button onclick="toggleInfoModal()" class="glass-panel px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-300 border border-sky-400/40 hover:bg-slate-800 transition flex items-center gap-1" title="Xem nguyên lý vật lý">
+                <span>ℹ️</span><span class="hidden sm:inline">Nguyên lý</span>
             </button>
         </div>
     </header>
 
     <!-- ===================================================================== -->
-    <!-- DYNAMIC INTERACTION STATUS BANNER (ALL 3 TABS)                        -->
+    <!-- DYNAMIC INTERACTION STATUS BANNER (HIDDEN AS REQUESTED)               -->
     <!-- ===================================================================== -->
-    <div id="status-banner" class="fixed top-20 left-3 z-10 glass-panel rounded-xl p-2.5 shadow-lg border-l-4 border-blue-400 max-w-[330px] sm:max-w-[355px] pointer-events-auto transition-all duration-300">
+    <div id="status-banner" class="hidden fixed top-20 left-3 z-10 glass-panel rounded-xl p-2.5 shadow-lg border-l-4 border-blue-400 max-w-[330px] sm:max-w-[355px] pointer-events-auto transition-all duration-300">
         <div class="flex items-start gap-2">
             <span id="status-icon" class="text-base leading-none mt-0.5">💡</span>
             <div>
@@ -600,8 +593,8 @@
                 <div class="bg-pink-950/45 border border-pink-700/40 rounded-xl p-2 text-[10px] text-slate-300 leading-relaxed">
                     <div class="font-bold text-pink-300 mb-0.5">🖱️ Tương tác chuột trực tiếp lên bình 3D:</div>
                     <ul class="list-disc pl-3.5 space-y-0.5">
-                        <li><b>Ấn nhanh chuột trái lên bình / cò bóp:</b> Bóp cò xịt đúng 1 lần rồi tự nhả cò hồi vị.</li>
-                        <li><b>Ấn giữ chuột trái lên bình / cò bóp:</b> Giữ chặt cò bóp ở trạng thái bóp ép liên tục; khi nhả chuột cò mới bật về & hút cồn lên!</li>
+                        <li><b>Ấn nhanh chuột trái lên bình / cò bóp:</b> Bóp cò xịt đúng 1 lần rồi tự nhả cò nạp cồn mới.</li>
+                        <li><b>Ấn giữ chuột trái:</b> Cò chỉ phun hết lượng cồn trong buồng bơm rồi <b>tự ngừng</b>; phải nhả tay ra để hút cồn mới cho lần xịt sau!</li>
                     </ul>
                 </div>
             </div>
@@ -798,6 +791,7 @@
             // Trigger Sprayer (Alcohol 90°)
             trigSqueezePhase: 0,
             trigHoldingHold: false,
+            trigChamberCharge: 1.0, // 1.0 = buồng bơm đầy cồn, 0.0 = đã phun hết
             trigAutoLoop: false,
 
             // Guided Story Tour
@@ -2801,32 +2795,50 @@
                 }
 
                 let squeezeAmount = 0;
-                let phaseMode = 'idle'; // 'idle' | 'squeeze' | 'release'
+                let phaseMode = 'idle'; // 'idle' | 'squeeze' | 'empty_hold' | 'release'
 
                 if (hvState.trigHoldingHold) {
-                    // User is holding the mouse button down -> keep trigger squeezed & spraying!
-                    hvState.trigSqueezePhase = 0.42;
+                    // User is holding the trigger down:
+                    // Only spray while there is still alcohol left in the pump chamber!
                     squeezeAmount = 1.0;
-                    phaseMode = 'squeeze';
+                    if (hvState.trigChamberCharge > 0.02) {
+                        phaseMode = 'squeeze';
+                        hvState.trigChamberCharge = Math.max(0, hvState.trigChamberCharge - dt * 2.6);
+                    } else {
+                        phaseMode = 'empty_hold';
+                    }
                 } else if (hvState.trigSqueezePhase > 0) {
                     hvState.trigSqueezePhase += dt * 1.05;
                     if (hvState.trigSqueezePhase <= 0.42) {
-                        phaseMode = 'squeeze';
                         squeezeAmount = hvState.trigSqueezePhase / 0.42;
+                        if (hvState.trigChamberCharge > 0.02) {
+                            phaseMode = 'squeeze';
+                            hvState.trigChamberCharge = Math.max(0, hvState.trigChamberCharge - dt * 2.6);
+                        } else {
+                            phaseMode = 'empty_hold';
+                        }
                     } else if (hvState.trigSqueezePhase <= 1.0) {
                         phaseMode = 'release';
                         squeezeAmount = 1 - ((hvState.trigSqueezePhase - 0.42) / 0.58);
+                        // Releasing trigger refills the chamber via atmospheric pressure
+                        hvState.trigChamberCharge = Math.min(1.0, hvState.trigChamberCharge + dt * 2.2);
                     } else {
                         hvState.trigSqueezePhase = hvState.trigAutoLoop ? 0.001 : 0;
                         squeezeAmount = 0;
+                        hvState.trigChamberCharge = 1.0;
                         phaseMode = 'idle';
                     }
+                } else {
+                    hvState.trigChamberCharge = Math.min(1.0, hvState.trigChamberCharge + dt * 2.0);
                 }
 
                 trigLeverGroup.rotation.z = -squeezeAmount * 0.42;
                 trigPistonMesh.position.x = 0.45 - squeezeAmount * 0.34;
                 trigSpringMesh.scale.x = 1.0 - squeezeAmount * 0.48;
                 trigSpringMesh.position.x = -0.17 * squeezeAmount;
+
+                // Visually empty / refill liquid inside the small pump chamber
+                trigChamberLiquidMesh.scale.x = Math.max(0.05, hvState.trigChamberCharge);
 
                 const phaseBadge = document.getElementById('trig-phase-badge');
                 const topVText = document.getElementById('trig-top-valve');
@@ -2836,13 +2848,21 @@
                     trigTopBallValve.position.x = 0.76;
                     trigBottomBallValve.position.y = 2.94;
                     trigChamberLiquidMesh.material.color.setHex(0xf43f5e);
-                    phaseBadge.textContent = hvState.trigHoldingHold
-                        ? 'Đang GIỮ chặt cò bóp: Ép buồng bơm phun cồn!'
-                        : '1. Bóp cò: Áp suất buồng bơm TĂNG → Phun cồn ra vòi';
+                    phaseBadge.textContent = '1. Bóp cò: Ép hết cồn trong buồng bơm phun ra vòi';
                     phaseBadge.className = 'p-2 rounded-lg bg-rose-500/20 border border-rose-400/50 text-xs font-bold text-rose-300 text-center';
                     topVText.textContent = 'MỞ (Cho cồn ra)';
                     topVText.className = 'font-bold text-emerald-400';
                     botVText.textContent = 'ĐÓNG (Chặn chảy ngược)';
+                    botVText.className = 'font-bold text-rose-400';
+                } else if (phaseMode === 'empty_hold') {
+                    trigTopBallValve.position.x = 0.68;
+                    trigBottomBallValve.position.y = 2.94;
+                    trigChamberLiquidMesh.material.color.setHex(0x64748b);
+                    phaseBadge.textContent = 'Đã hết cồn trong buồng bơm! Hãy nhả cò để nạp lại';
+                    phaseBadge.className = 'p-2 rounded-lg bg-amber-500/20 border border-amber-400/50 text-xs font-bold text-amber-300 text-center';
+                    topVText.textContent = 'ĐÓNG (Hết cồn)';
+                    topVText.className = 'font-bold text-amber-400';
+                    botVText.textContent = 'ĐÓNG (Đang giữ cò)';
                     botVText.className = 'font-bold text-rose-400';
                 } else if (phaseMode === 'release') {
                     trigTopBallValve.position.x = 0.68;
@@ -2858,7 +2878,7 @@
                     trigTopBallValve.position.x = 0.68;
                     trigBottomBallValve.position.y = 2.96;
                     trigChamberLiquidMesh.material.color.setHex(0x38bdf8);
-                    phaseBadge.textContent = 'Trạng thái nghỉ (Cân bằng áp suất khí quyển)';
+                    phaseBadge.textContent = 'Trạng thái nghỉ (Buồng bơm đầy cồn)';
                     phaseBadge.className = 'p-2 rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-bold text-cyan-300 text-center';
                     topVText.textContent = 'Đóng';
                     topVText.className = 'font-bold text-slate-300';
@@ -3102,12 +3122,11 @@
                             }, 230);
                         } else {
                             activeSprayerPointerPart = 'comp-spray';
-                            if (hvState.compPressure <= 0.04) {
-                                pumpCompressedSprayer();
-                                updateBanner('warn', '⚠️', 'Áp suất trong bình đã hết!', 'Hệ thống tự động bơm thêm 1 nhịp giúp bạn. Hãy ấn vào tay bơm để nạp thêm khí nén!');
-                            } else {
+                            // Không tự động bơm khi hết khí: hết áp suất thì nghỉ cho xịt
+                            if (hvState.compPressure > 0.04) {
                                 hvState.compIsSpraying = true;
-                                updateBanner('success', '💦', 'Đang mở van xịt nước!', 'Áp suất khí nén cao bên trong bình đang đẩy nước dâng theo ống phun thành sương.');
+                            } else {
+                                hvState.compIsSpraying = false;
                             }
                         }
                     } else {
@@ -3531,35 +3550,45 @@
             });
 
             const btnSlowMo = document.getElementById('btn-slow-mo');
-            btnSlowMo.addEventListener('click', () => {
-                suctionState.isSlowMo = !suctionState.isSlowMo;
-                if (suctionState.isSlowMo) {
-                    btnSlowMo.textContent = '🐢 Slow-Mo: BẬT (0.25x)';
-                    btnSlowMo.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600/35 text-amber-200 border border-amber-400/50 transition';
-                } else {
-                    btnSlowMo.textContent = '🐢 Slow-Mo: TẮT';
-                    btnSlowMo.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition';
-                }
-            });
+            if (btnSlowMo) {
+                btnSlowMo.addEventListener('click', () => {
+                    suctionState.isSlowMo = !suctionState.isSlowMo;
+                    if (suctionState.isSlowMo) {
+                        btnSlowMo.textContent = '🐢 Slow-Mo: BẬT (0.25x)';
+                        btnSlowMo.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600/35 text-amber-200 border border-amber-400/50 transition';
+                    } else {
+                        btnSlowMo.textContent = '🐢 Slow-Mo: TẮT';
+                        btnSlowMo.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition';
+                    }
+                });
+            }
 
             const btnToggleVectors = document.getElementById('btn-toggle-vectors');
-            btnToggleVectors.addEventListener('click', () => {
-                suctionState.showVectors = !suctionState.showVectors;
-                vectorsGroup.visible = suctionState.showVectors;
-                btnToggleVectors.textContent = suctionState.showVectors ? '↗️ Vector: BẬT' : '↗️ Vector: TẮT';
-            });
+            if (btnToggleVectors) {
+                btnToggleVectors.addEventListener('click', () => {
+                    suctionState.showVectors = !suctionState.showVectors;
+                    vectorsGroup.visible = suctionState.showVectors;
+                    btnToggleVectors.textContent = suctionState.showVectors ? '↗️ Vector: BẬT' : '↗️ Vector: TẮT';
+                });
+            }
 
-            document.getElementById('btn-suction-cam-3d').addEventListener('click', () => {
-                appState.camGoalPos.set(6.5, 2.0, 7.8);
-                appState.camGoalTarget.set(!isSidebarCollapsed && window.innerWidth >= 768 ? 0.9 : 0.4, 0.5, 0.4);
-                appState.camAnimating = true;
-            });
+            const btnSuctionCam3d = document.getElementById('btn-suction-cam-3d');
+            if (btnSuctionCam3d) {
+                btnSuctionCam3d.addEventListener('click', () => {
+                    appState.camGoalPos.set(6.5, 2.0, 7.8);
+                    appState.camGoalTarget.set(!isSidebarCollapsed && window.innerWidth >= 768 ? 0.9 : 0.4, 0.5, 0.4);
+                    appState.camAnimating = true;
+                });
+            }
 
-            document.getElementById('btn-suction-cam-side').addEventListener('click', () => {
-                appState.camGoalPos.set(0.5, suctionState.posY, 6.2);
-                appState.camGoalTarget.set(0.4, suctionState.posY, 0);
-                appState.camAnimating = true;
-            });
+            const btnSuctionCamSide = document.getElementById('btn-suction-cam-side');
+            if (btnSuctionCamSide) {
+                btnSuctionCamSide.addEventListener('click', () => {
+                    appState.camGoalPos.set(0.5, suctionState.posY, 6.2);
+                    appState.camGoalTarget.set(0.4, suctionState.posY, 0);
+                    appState.camAnimating = true;
+                });
+            }
 
             // --- HOVERCRAFT SLIDERS ---
             document.getElementById('lift-slider').addEventListener('input', (e) => {
@@ -3618,10 +3647,8 @@
         }
 
         function setCompSpraying(isSpraying) {
-            hvState.compIsSpraying = isSpraying;
-            if (isSpraying && hvState.compPressure <= 0.04) {
-                pumpCompressedSprayer();
-            }
+            // Hết khí thì nghỉ cho xịt, không tự động bơm
+            hvState.compIsSpraying = isSpraying && hvState.compPressure > 0.04;
         }
 
         function toggleLockCompValve() {
